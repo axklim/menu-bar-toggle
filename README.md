@@ -13,25 +13,77 @@ A minimal macOS menu bar app that toggles "Automatically hide and show the menu 
 ## Requirements
 
 - macOS 13+
-- Swift 5.9+
+- Swift 5.9+ (the Xcode Command Line Tools are enough — full Xcode is not needed)
 
-## Build & Install
+## Install
+
+There is no prebuilt binary; MenuBarToggle compiles from source either way, which takes
+a few seconds. Building locally also means no Gatekeeper prompt about an unverified
+developer.
+
+### Homebrew
+
+The formula lives in this repository, so the tap is this repo:
 
 ```sh
-# Build
-make build
+brew tap axklim/menu-bar-toggle https://github.com/axklim/menu-bar-toggle
+brew trust --formula axklim/menu-bar-toggle/menu-bar-toggle
+brew install axklim/menu-bar-toggle/menu-bar-toggle
+```
 
-# Install to ~/Applications as an .app bundle
-make install
+Homebrew does not put apps in `/Applications`. To reach MenuBarToggle from Finder,
+Spotlight and Login Items, symlink it:
 
-# Clean
+```sh
+ln -sfn "$(brew --prefix menu-bar-toggle)/MenuBarToggle.app" /Applications/MenuBarToggle.app
+```
+
+Or start it straight from the terminal — the formula also installs a launcher:
+
+```sh
+menu-bar-toggle &
+```
+
+### From source
+
+```sh
+git clone https://github.com/axklim/menu-bar-toggle.git && cd menu-bar-toggle
+make install     # builds and installs to ~/Applications/MenuBarToggle.app
+```
+
+## Development
+
+```sh
+make build       # swift build -c release
+make bundle      # assemble .build/release/MenuBarToggle.app
+make install     # copy the bundle to ~/Applications (override with APP_DEST=...)
 make clean
 ```
 
-## Run
+`make install` is also what the Homebrew formula runs, with `APP_DEST` pointed at the
+brew prefix, so the bundle layout has a single definition.
 
-After `make install`, open `~/Applications/MenuBarToggle.app`, or run the binary directly:
+### Releasing
 
-```sh
-.build/release/MenuBarToggle
-```
+Homebrew resolves the formula to a tag tarball plus its sha256, so a published tag is a
+prerequisite:
+
+1. Bump `CFBundleShortVersionString` and `CFBundleVersion` in `Sources/MenuBarToggle/Info.plist`.
+2. Tag and push, then create a GitHub release from the tag:
+
+   ```sh
+   git tag v0.1.0 && git push origin v0.1.0
+   gh release create v0.1.0 --generate-notes
+   ```
+
+3. Compute the tarball checksum:
+
+   ```sh
+   curl -sL https://github.com/axklim/menu-bar-toggle/archive/refs/tags/v0.1.0.tar.gz | shasum -a 256
+   ```
+
+4. Put the new `url` and `sha256` in `Formula/menu-bar-toggle.rb` and commit to `main`.
+
+Users pick the release up with `brew update && brew upgrade menu-bar-toggle`. Never move
+a published tag: Homebrew caches by sha256, so a moved tag fails with a checksum mismatch
+on every other machine.
